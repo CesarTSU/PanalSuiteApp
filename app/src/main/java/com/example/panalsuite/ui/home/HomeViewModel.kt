@@ -1,5 +1,10 @@
 package com.example.panalsuite.ui.home
 
+import com.example.panalsuite.data.remote.HolidayDto
+import com.example.panalsuite.data.remote.HolidayRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.panalsuite.domain.model.Role
@@ -56,6 +61,24 @@ class HomeViewModel(
     private val auth: AuthRepository,
 ) : ViewModel() {
     private val loader = TicketsLoader(repository, viewModelScope)
+    private val holidayRepository = HolidayRepository()
+    private val _holidays = MutableStateFlow<UiState<List<HolidayDto>>>(UiState.Loading)
+    val holidays: StateFlow<UiState<List<HolidayDto>>> = _holidays
+
+    init { loadHolidays() }
+
+    fun loadHolidays() {
+        viewModelScope.launch {
+            _holidays.value = UiState.Loading
+            try {
+                _holidays.value = UiState.Success(holidayRepository.upcoming())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _holidays.value = UiState.Error("No se pudieron consultar los feriados.")
+            }
+        }
+    }
 
     val state: StateFlow<UiState<HomeData>> =
         combine(loader.state, repository.observeSummary(), auth.currentUser) { tickets, summary, user ->

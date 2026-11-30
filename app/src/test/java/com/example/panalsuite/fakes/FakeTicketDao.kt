@@ -1,4 +1,4 @@
-﻿package com.example.panalsuite.fakes
+package com.example.panalsuite.fakes
 
 import com.example.panalsuite.data.local.TicketDao
 import com.example.panalsuite.data.local.TicketEntity
@@ -12,6 +12,8 @@ class FakeTicketDao : TicketDao {
     override fun observeAll(): Flow<List<TicketEntity>> = items
     override fun observeById(id: String): Flow<TicketEntity?> = items.map { l -> l.firstOrNull { it.id == id } }
     override suspend fun getById(id: String): TicketEntity? = items.value.firstOrNull { it.id == id }
+    override suspend fun clearAll() { items.value = emptyList() }
+    override suspend fun deleteById(id: String) { items.value = items.value.filterNot { it.id == id } }
     override suspend fun count(): Int = items.value.size
     override suspend fun upsertAll(items: List<TicketEntity>) {
         val ids = items.map { it.id }.toSet()

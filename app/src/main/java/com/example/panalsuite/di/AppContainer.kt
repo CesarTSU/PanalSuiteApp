@@ -6,6 +6,7 @@ import androidx.room.Room
 import com.example.panalsuite.data.fake.FakeTicketDataSource
 import com.example.panalsuite.data.local.PanalDatabase
 import com.example.panalsuite.data.remote.ApiClient
+import com.example.panalsuite.data.remote.TicketApiService
 import com.example.panalsuite.data.repository.RemoteAuthRepository
 import com.example.panalsuite.data.repository.RemoteUserAdminRepository
 import com.example.panalsuite.data.repository.TicketRepositoryImpl
@@ -18,7 +19,7 @@ class AppContainer(context: Context) {
     private val database = Room.databaseBuilder(
         context.applicationContext,
         PanalDatabase::class.java,
-        "panalsuite.db"
+        "panalsuite_remote.db"
     ).fallbackToDestructiveMigration(
         dropAllTables = true
     ).build()
@@ -31,7 +32,9 @@ class AppContainer(context: Context) {
         TicketRepositoryImpl(
             database.ticketDao(),
             FakeTicketDataSource(),
-            authRepository
+            authRepository,
+            ApiClient.create("http://10.0.2.2:8081/api/").create(TicketApiService::class.java),
+            remoteAuth::authorization
         )
 
     val userAdminRepository: UserAdminRepository =

@@ -1,5 +1,6 @@
 package com.example.panalsuite.ui.detail
 
+import com.example.panalsuite.domain.security.AccessPolicy
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -42,8 +43,8 @@ data class DetailUiState(
 
 class TicketDetailViewModel(
     savedStateHandle: SavedStateHandle,
-    repository: TicketRepository,
-    auth: AuthRepository,
+    private val repository: TicketRepository,
+    private val auth: AuthRepository,
     getTicketDetailUseCase: GetTicketDetailUseCase = GetTicketDetailUseCase(repository, auth),
     private val updateTicketStatusUseCase: UpdateTicketStatusUseCase = UpdateTicketStatusUseCase(repository),
     private val addCommentUseCase: AddCommentUseCase = AddCommentUseCase(repository),
@@ -91,6 +92,17 @@ class TicketDetailViewModel(
                     message = result.fold({ "Acción aplicada: ${action.label}" }, { e -> e.message ?: "No se pudo aplicar la acción." }),
                 )
             }
+        }
+    }
+
+    fun canDelete(ticket: Ticket): Boolean = AccessPolicy.canDeleteTicket(auth.currentUser.value, ticket)
+
+    fun deleteTicket(onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            local.update { it.copy(busy = true) }
+            val result = repository.deleteTicket(ticketId)
+            local.update { it.copy(busy = false, message = result.exceptionOrNull()?.message) }
+            if (result.isSuccess) onDeleted()
         }
     }
 

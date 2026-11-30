@@ -71,6 +71,11 @@ object AccessPolicy {
         else -> false
     }
 
+    fun canDeleteTicket(user: User?, ticket: Ticket): Boolean =
+        user != null && user.active && user.role == Role.SOLICITANTE &&
+            ticket.creatorId == user.id && ticket.status == TicketStatus.ABIERTO &&
+            ticket.assigneeId == null
+
     fun canTransition(user: User?, ticket: Ticket, target: TicketStatus): Boolean {
         if (user == null || !has(user, Permission.CHANGE_STATUS) || !canViewTicket(user, ticket)) return false
         val from = ticket.status
