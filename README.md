@@ -177,12 +177,28 @@ $apksigner = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools" -Recurse 
 & $apksigner.FullName verify --verbose --print-certs ".\app\release\app-release.apk"
 ```
 
-![APK generado](docs/evidencias/apk.png)
 
-Pendiente de adjuntar: captura del archivo JKS y captura de la verificación de firma. El APK, la llave académica y su configuración deben incluirse según las instrucciones de entrega autorizadas por el docente; no publicar llaves de producción ni secretos personales.
+![cobertura](docs/evidencias/cobertura.png)
+![APK generado](docs/evidencias/apk.png)
+![Archivo JKS](docs/evidencias/jks.png)
+![Verificación de firma digital](docs/evidencias/firma.png)
+
+Archivos de entrega:
+
+- APK firmado: `app/release/app-release.apk`.
+- Llave académica: `signing/PanalSuite.jks`.
+- Alias: `panalsuite`.
+- Configuración de firma: `app/build.gradle.kts`.
+- Variable de entorno para la contraseña: `PANAL_SIGN_PASSWORD`.
+
 
 ## Alcance de verificación y limitaciones
 
-- Se han comprobado la compilación, cobertura de repositorios, visualización de feriados y firma digital del APK. El flujo completo CRUD desde el emulador con verificación en MySQL aún requiere evidencia.
-- Users-service usa HTTP Basic y BCrypt. El servicio de tickets aún no valida los permisos en el servidor; las reglas del cliente no sustituyen la autorización del backend. El entorno HTTP es exclusivamente local y académico, no apto para producción.
-- Los comentarios, evidencias, historial y parámetros simulados no se almacenan en MySQL.
+- CRUD de tickets comprobado desde Android con persistencia en MySQL.
+- API externa de feriados integrada y visible en la aplicación.
+- Cobertura de instrucciones del 98% y cobertura de ramas del 91% en Repository.
+- APK Release firmado y verificado mediante apksigner.
+- Autenticación HTTP Basic validada en ambos microservicios.
+- Autorización por roles implementada en el servidor de tickets.
+- Los comentarios, evidencias, historial y parámetros administrativos continúan siendo simulados.
+- La comunicación HTTP está destinada exclusivamente al entorno académico local.
