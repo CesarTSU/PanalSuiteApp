@@ -1,4 +1,4 @@
-﻿package com.example.panalsuite.ui.home
+package com.example.panalsuite.ui.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.panalsuite.ui.common.UiState
 import com.example.panalsuite.ui.common.label
 import com.example.panalsuite.ui.components.TicketCard
 import com.example.panalsuite.ui.components.UiStateContent
@@ -62,6 +63,7 @@ fun HomeScreen(
     onLogout: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val holidays by viewModel.holidays.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -125,6 +127,28 @@ fun HomeScreen(
                         }
                     }
 
+                    item {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Proximos feriados de Chile", style = MaterialTheme.typography.titleMedium)
+                                Text("Referencia para planificar solicitudes de soporte", style = MaterialTheme.typography.bodySmall)
+                                when (val h = holidays) {
+                                    UiState.Loading -> Text("Consultando calendario...")
+                                    is UiState.Error -> {
+                                        Text("Calendario no disponible")
+                                        Button(onClick = viewModel::loadHolidays) { Text("Reintentar") }
+                                    }
+                                    is UiState.Success -> {
+                                        if (h.data.isEmpty()) Text("Sin feriados disponibles")
+                                        h.data.forEach { holiday ->
+                                            Text("${holiday.date} - ${holiday.name}")
+                                        }
+                                    }
+                                }
+                                Text("Fuente: Nager.Date", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
                     if (data.recent.isNotEmpty()) {
                         item { Text("Actividad reciente", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
                         items(data.recent, key = { it.id }) { ticket ->
