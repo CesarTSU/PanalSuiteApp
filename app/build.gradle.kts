@@ -21,17 +21,37 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+
+    val academicPassword =
+        providers.environmentVariable("PANAL_SIGN_PASSWORD").orNull
+
+    signingConfigs {
+        if (academicPassword != null) {
+            create("academic") {
+                storeFile = rootProject.file("signing/PanalSuite.jks")
+                storePassword = academicPassword
+                keyAlias = "panalsuite"
+                keyPassword = academicPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             enableUnitTestCoverage = true
         }
 
         release {
+            signingConfigs.findByName("academic")?.let {
+                signingConfig = it
+            }
+
             optimization {
                 enable = false
             }
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
