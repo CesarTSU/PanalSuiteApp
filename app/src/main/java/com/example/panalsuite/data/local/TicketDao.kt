@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -16,6 +17,18 @@ interface TicketDao {
 
     @Query("SELECT * FROM tickets WHERE id = :id")
     suspend fun getById(id: String): TicketEntity?
+
+    @Query("DELETE FROM tickets")
+    suspend fun clearAll()
+
+    @Query("DELETE FROM tickets WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Transaction
+    suspend fun replaceAll(items: List<TicketEntity>) {
+        clearAll()
+        upsertAll(items)
+    }
 
     @Query("SELECT COUNT(*) FROM tickets")
     suspend fun count(): Int

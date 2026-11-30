@@ -43,6 +43,7 @@ interface TicketRepository {
         referenceLocation: String = "Sede Central",
         resolvingTeam: String = "Mesa de Ayuda TI",
     ): Result<Ticket>
+    suspend fun deleteTicket(ticketId: String): Result<Unit>
     suspend fun updateStatus(ticketId: String, target: TicketStatus): Result<Unit>
     suspend fun addComment(ticketId: String, text: String): Result<Unit>
     suspend fun addEvidence(ticketId: String, fileName: String): Result<Unit>

@@ -20,6 +20,10 @@ import com.example.panalsuite.domain.repository.TicketRepository
 import com.example.panalsuite.domain.security.AccessPolicy
 import com.example.panalsuite.domain.security.Permission
 import com.example.panalsuite.domain.security.PermissionDeniedException
+import com.example.panalsuite.data.remote.TicketApiService
+import com.example.panalsuite.data.remote.toDomain
+import com.example.panalsuite.data.remote.toDto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -30,6 +34,8 @@ class TicketRepositoryImpl(
     private val dao: TicketDao,
     private val source: FakeTicketDataSource,
     private val auth: AuthRepository,
+    private val api: TicketApiService? = null,
+    private val authorization: () -> String = { "" },
 ) : TicketRepository {
 
     override fun observeTickets(): Flow<List<Ticket>> =
@@ -76,8 +82,11 @@ class TicketRepositoryImpl(
             else emptyList()
         }
 
-    override suspend fun refresh(): Result<Unit> = runCatching {
-        if (dao.count() == 0) {
+    override suspend fun refresh(): Result<Unit> = attempt {
+        val remote = api
+        if (remote != null) {
+            dao.replaceAll(remote.getTickets(authorization()).map { it.toDomain().toEntity() })
+        } else if (dao.count() == 0) {
             dao.upsertAll(source.fetchTickets().map { it.toEntity() })
         }
     }
@@ -125,9 +134,12 @@ class TicketRepositoryImpl(
             assigneeName = null,
             syncState = SyncState.PENDING,
         )
-        dao.upsertAll(listOf(ticket.toEntity()))
-        source.addHistoryEntry(id, user.displayName, "Solicitud creada en estado Abierto")
-        return Result.success(ticket)
+        return attempt {
+            val saved = api?.createTicket(authorization(), ticket.toDto())?.toDomain() ?: ticket
+            dao.upsertAll(listOf(saved.toEntity()))
+            source.addHistoryEntry(saved.id, user.displayName, "Solicitud creada en estado Abierto")
+            saved
+        }
     }
 
     override suspend fun updateStatus(ticketId: String, target: TicketStatus): Result<Unit> {
@@ -144,9 +156,37 @@ class TicketRepositoryImpl(
             target == TicketStatus.ABIERTO -> null to null
             else -> ticket.assigneeId to ticket.assigneeName
         }
+        val remote = api
+        if (remote != null) {
+            return attempt {
+                val changed = ticket.copy(status = target, assigneeId = assigneeId,
+                    assigneeName = assigneeName, updatedAt = System.currentTimeMillis())
+                val saved = remote.updateTicket(authorization(), ticketId, changed.toDto()).toDomain()
+                dao.upsertAll(listOf(saved.toEntity()))
+                source.addHistoryEntry(ticketId, user.displayName, "Estado cambiado de ${ticket.status.name} a ${target.name}")
+            }
+        }
         dao.updateStatus(ticketId, target.name, assigneeId, assigneeName, System.currentTimeMillis())
         source.addHistoryEntry(ticketId, user.displayName, "Estado cambiado de ${ticket.status.name} a ${target.name}")
         return Result.success(Unit)
+    }
+
+    override suspend fun deleteTicket(ticketId: String): Result<Unit> {
+        val user = auth.currentUser.value ?: return denied("No hay una sesion activa.")
+        val ticket = dao.getById(ticketId)?.toDomain() ?: return denied("Solicitud no encontrada.")
+        if (!AccessPolicy.canDeleteTicket(user, ticket)) return denied("No puedes eliminar esta solicitud.")
+        return attempt {
+            api?.deleteTicket(authorization(), ticketId)
+            dao.deleteById(ticketId)
+        }
+    }
+
+    private suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     override suspend fun addComment(ticketId: String, text: String): Result<Unit> {
